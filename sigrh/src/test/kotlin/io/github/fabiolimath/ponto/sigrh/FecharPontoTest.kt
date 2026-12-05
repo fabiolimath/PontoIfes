@@ -220,6 +220,77 @@ o Ponto Eletrônico. Em caso de dúvidas entrar em contato com a Administração
         assertEquals(TENTATIVAS, falso.linhas.count { "falhou" in it })
     }
 
+    // ---------------- fechamento automático: insistente ----------------
+
+    /** Cliente como o do fechamento automático, sem esperas de verdade; cada leitura do cronômetro anda [passo] ms. */
+    private fun fecharInsistente(passo: Long = 0): Resultado {
+        var agora = 0L
+        val cliente = Sigrh("usuario", "senha", { falso.linhas += it }, Cancelamento(),
+            base = falso.servidor.url("").toString().trimEnd('/'), esperas = List(10) { 0L },
+            relogio = SigrhFalso.RELOGIO, prazo = PRAZO_INSISTENTE, repetirForaDaRede = true,
+            cronometro = { agora.also { agora += passo } })
+        return runBlocking { cliente.fecharPonto() }
+    }
+
+    @Test
+    fun `insistente repete fora do campus e fecha quando a rede volta`() {
+        var vezes = 0
+        // Bloqueado nas duas primeiras tentativas; na terceira, a tela do ponto aparece.
+        falso.close()
+        falso = SigrhFalso { p ->
+            when {
+                p.metodo == "GET" && p.caminho == LOGIN -> LOGIN_PAGINA
+                p.metodo == "POST" && p.caminho == LOGIN -> PORTAL_PAGINA
+                p.metodo == "POST" && p.caminho == PORTAL -> if (++vezes <= 2) BLOQUEADO else ABERTO
+                p.metodo == "GET" && p.caminho == PONTO -> BLOQUEADO
+                p.metodo == "GET" -> PORTAL_PAGINA
+                else -> SUCESSO
+            }
+        }
+
+        assertIs<Resultado.Sucesso>(fecharInsistente())
+        assertEquals(2, falso.linhas.count { "falhou" in it })
+        assertEquals(1, envios().size)
+    }
+
+    @Test
+    fun `insistente tenta onze vezes uma por minuto`() {
+        paginas["login"] = "<html>manutenção</html>"
+
+        assertEquals(1, fecharInsistente().codigo)
+        assertEquals(11, falso.linhas.count { "falhou" in it })
+    }
+
+    @Test
+    fun `insistente para no prazo de 10 minutos`() {
+        paginas["ponto"] = BLOQUEADO
+
+        // Cada leitura do cronômetro anda 2 min (e as esperas do teste são 0): depois da 6ª
+        // tentativa, já seriam 12 min.
+        val r = fecharInsistente(passo = 120_000)
+
+        assertIs<Resultado.ForaDaRede>(r)
+        assertEquals(6, falso.linhas.count { "falhou" in it })
+        assertTrue(falso.linhas.any { "passaria de 10 min" in it })
+        assertTrue(envios().isEmpty())
+    }
+
+    @Test
+    fun `insistente nao repete sem entrada aberta`() {
+        paginas["ponto"] = FECHADO
+
+        assertIs<Resultado.Recusado>(fecharInsistente())
+        assertEquals(2, logins())
+    }
+
+    @Test
+    fun `insistente nao repete envio incerto`() {
+        paginas["saida"] = QUEDA
+
+        assertIs<Resultado.EnvioIncerto>(fecharInsistente())
+        assertEquals(1, envios().size)
+    }
+
     @Test
     fun `sem credenciais`() {
         val r = runBlocking { falso.cliente(usuario = "", senha = "").fecharPonto() }

@@ -32,7 +32,7 @@ object Atualizador {
     fun verificar(tela: AppCompatActivity, avisarSemNovidade: Boolean) {
         val instalada = BuildConfig.VERSION_NAME
         thread {
-            val resultado = runCatching { Atualizacao.versaoDaResposta(baixar(Atualizacao.API_ULTIMA)) }
+            val resultado = runCatching { ultimaVersao() }
             principal.post {
                 if (tela.isFinishing || tela.isDestroyed) return@post
                 resultado.onFailure {
@@ -81,6 +81,35 @@ object Atualizador {
     private fun aviso(tela: AppCompatActivity, titulo: String, mensagem: String) {
         MaterialAlertDialogBuilder(tela).setTitle(titulo).setMessage(mensagem)
             .setPositiveButton("OK", null).show()
+    }
+
+    /** Pelo redirecionamento da página do release; a API, com limite por IP, fica de reserva. */
+    private fun ultimaVersao(): String =
+        try {
+            redirecionamento(Atualizacao.URL_ULTIMA)
+        } catch (e: IOException) {
+            try {
+                Atualizacao.versaoDaResposta(baixar(Atualizacao.API_ULTIMA))
+            } catch (reserva: IOException) {
+                throw e
+            }
+        }
+
+    private fun redirecionamento(endereco: String): String {
+        val conexao = URL(endereco).openConnection() as HttpURLConnection
+        try {
+            conexao.instanceFollowRedirects = false
+            conexao.requestMethod = "HEAD"
+            conexao.connectTimeout = 10_000
+            conexao.readTimeout = 10_000
+            conexao.setRequestProperty("User-Agent", "PontoIfes")
+            val codigo = conexao.responseCode
+            if (codigo !in 300..399) throw IOException("HTTP $codigo")
+            return Atualizacao.versaoDoRedirecionamento(conexao.getHeaderField("Location"))
+                ?: throw IOException("resposta inesperada do GitHub")
+        } finally {
+            conexao.disconnect()
+        }
     }
 
     private fun baixar(endereco: String): String {

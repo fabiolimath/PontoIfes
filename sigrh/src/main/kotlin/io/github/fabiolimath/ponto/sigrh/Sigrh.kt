@@ -19,6 +19,15 @@ internal const val AUSENCIA = "/sigrh/dap/ausencia/form.jsf"
  */
 val ESPERAS: List<Long> = listOf(10, 20, 30, 60)
 
+/**
+ * O fechamento automático insiste mais: uma tentativa por minuto durante [PRAZO_INSISTENTE], porque
+ * no horário da saída a pessoa pode estar andando pelo campus, entre uma rede e outra.
+ */
+val ESPERAS_INSISTENTES: List<Long> = List(10) { 60L }
+
+/** Nenhuma espera termina depois disto (segundos desde o início): as requisições lentas contam. */
+const val PRAZO_INSISTENTE = 600L
+
 internal const val DICA_WIFI = "Confira se está conectado à Wi-Fi do campus."
 
 /** O PIT não depende da rede do campus: basta a internet. */
@@ -32,8 +41,12 @@ internal const val DICA_INTERNET = "Confira se está conectado à internet."
  * [Resultado.mensagem]. Uma ação por vez em cada instância.
  *
  * @param cancelamento o botão Cancelar (ver [Cancelamento]).
- * @param timeout por requisição, em segundos ([TIMEOUT_AUTOMATICO] na abertura pela Wi-Fi).
- * @param base, esperas, relogio trocados só nos testes.
+ * @param timeout por requisição, em segundos ([TIMEOUT_AUTOMATICO] nas ações automáticas).
+ * @param esperas entre as tentativas, em segundos ([ESPERAS_INSISTENTES] no fechamento automático).
+ * @param prazo em segundos desde o início: não espera para tentar de novo se a espera passaria dele.
+ * @param repetirForaDaRede no fechamento, "fora da rede do campus" antes do envio também é repetido
+ *   (o celular pode ter caído nos dados móveis por um momento).
+ * @param base, relogio, cronometro trocados só nos testes.
  */
 class Sigrh(
     private val usuario: String,
@@ -44,6 +57,9 @@ class Sigrh(
     private val base: String = BASE,
     private val esperas: List<Long> = ESPERAS,
     private val relogio: Clock = Clock.systemDefaultZone(),
+    private val prazo: Long? = null,
+    private val repetirForaDaRede: Boolean = false,
+    private val cronometro: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
     private val tentativas get() = esperas.size + 1
 
@@ -61,7 +77,7 @@ class Sigrh(
         refeicao: SaidaRefeicao = SaidaRefeicao.PELO_HORARIO,
         limiteRefeicao: java.time.LocalTime = FecharPonto.LIMITE_ALMOCO,
     ): Resultado =
-        executar(falha = { "🔐❌ SIGRH: saída não registrada: $it" }) { sessao ->
+        executar(falha = { "🔐❌ SIGRH: saída não registrada: $it" }, repetirForaDaRede = repetirForaDaRede) { sessao ->
             FecharPonto.fechar(sessao, usuario, senha, cancelamento, saida, relogio, refeicao, limiteRefeicao)
         }
 
@@ -94,15 +110,18 @@ class Sigrh(
     /**
      * O laço de tentativas dos scripts: [acao] devolve a mensagem de sucesso. Recusas e envios
      * incertos param na hora; os outros erros (rede, página inesperada) são repetidos depois
-     * das [esperas].
+     * das [esperas], até o [prazo]. Com [repetirForaDaRede], a recusa "fora da rede" também (só o
+     * fechamento a usa, e lá ela vem antes do envio final).
      */
     private suspend fun executar(
         falha: (String) -> String,
         conferirCredenciais: Boolean = true,
         dica: String = DICA_WIFI,
+        repetirForaDaRede: Boolean = false,
         acao: suspend (Sessao) -> String,
     ): Resultado {
         if (conferirCredenciais && (usuario.isEmpty() || senha.isEmpty())) return semCredenciais()
+        val inicio = cronometro()
         var erro: Exception? = null
         try {
             for (tentativa in 1..tentativas) {
@@ -114,8 +133,13 @@ class Sigrh(
                 } catch (e: Cancelado) {
                     throw e
                 } catch (e: Recusa) {
+                    if (!(repetirForaDaRede && e.foraDaRede)) {
+                        erro = e
+                        break
+                    }
                     erro = e
-                    break
+                    saida("Tentativa $tentativa falhou: ${e.message}")
+                    if (!esperarParaRepetir(tentativa, inicio)) break
                 } catch (e: Incerto) {
                     erro = e
                     break
@@ -125,11 +149,7 @@ class Sigrh(
                     erro = e
                     saida("Tentativa $tentativa falhou: ${resumir(e, dica)}")
                     detalhe(e)?.let { saida("Detalhe: $it") }
-                    if (tentativa < tentativas) {
-                        val espera = esperas[tentativa - 1]
-                        saida("Tentando de novo em ${espera}s...")
-                        cancelamento.esperar(espera)
-                    }
+                    if (!esperarParaRepetir(tentativa, inicio)) break
                 }
             }
         } catch (e: Cancelado) {
@@ -144,6 +164,19 @@ class Sigrh(
             is ErroHttp -> if (e.codigo >= 500) Resultado.FalhaDeConexao(mensagem) else Resultado.Recusado(mensagem)
             else -> Resultado.Recusado(mensagem)
         })
+    }
+
+    /** Espera antes da próxima tentativa; false se não há próxima (acabaram as esperas ou o prazo). */
+    private suspend fun esperarParaRepetir(tentativa: Int, inicio: Long): Boolean {
+        if (tentativa >= tentativas) return false
+        val espera = esperas[tentativa - 1]
+        if (prazo != null && (cronometro() - inicio) / 1000 + espera > prazo) {
+            saida("Sem nova tentativa: passaria de ${prazo / 60} min.")
+            return false
+        }
+        saida("Tentando de novo em ${espera}s...")
+        cancelamento.esperar(espera)
+        return true
     }
 
     private fun semCredenciais() = fim(Resultado.Recusado("Usuário e senha do SIGRH não definidos."))

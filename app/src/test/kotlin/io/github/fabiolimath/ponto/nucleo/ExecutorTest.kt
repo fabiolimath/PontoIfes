@@ -37,6 +37,14 @@ class ExecutorTest {
     }
 
     @Test
+    fun so_o_fechamento_automatico_insiste() {
+        assertTrue(Executor.insistente(Acao.FECHAR_PONTO, automatico = true))
+        assertFalse(Executor.insistente(Acao.FECHAR_PONTO, automatico = false))
+        assertFalse(Executor.insistente(Acao.ABRIR_PONTO, automatico = true))
+        assertFalse(Executor.insistente(Acao.REGISTRAR_PIT, automatico = true))
+    }
+
+    @Test
     fun cancelado_tem_codigo_130_e_nao_repete_a_mensagem() = runBlocking<Unit> {
         val cancelamento = Cancelamento().also { it.cancelar() }
         val resultado = executor.executar(Acao.FECHAR_PONTO, "123", "senha", cancelamento = cancelamento)
