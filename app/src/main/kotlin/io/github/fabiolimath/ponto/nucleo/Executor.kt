@@ -1,6 +1,8 @@
 package io.github.fabiolimath.ponto.nucleo
 
 import io.github.fabiolimath.ponto.sigrh.Cancelamento
+import io.github.fabiolimath.ponto.sigrh.ESPERAS_INSISTENTES
+import io.github.fabiolimath.ponto.sigrh.PRAZO_INSISTENTE
 import io.github.fabiolimath.ponto.sigrh.Resultado
 import io.github.fabiolimath.ponto.sigrh.SaidaRefeicao
 import io.github.fabiolimath.ponto.sigrh.Sigrh
@@ -18,16 +20,22 @@ import java.time.LocalTime
 class Executor(
     private val registro: Registro,
     private val agora: () -> LocalDateTime = LocalDateTime::now,
-    private val criar: (String, String, (String) -> Unit, Cancelamento, Boolean) -> Sigrh =
-        { usuario, senha, saida, cancelamento, automatico ->
-            Sigrh(usuario, senha, saida, cancelamento, if (automatico) TIMEOUT_AUTOMATICO else TIMEOUT)
+    private val criar: (String, String, (String) -> Unit, Cancelamento, Boolean, Acao) -> Sigrh =
+        { usuario, senha, saida, cancelamento, automatico, acao ->
+            if (insistente(acao, automatico)) {
+                Sigrh(usuario, senha, saida, cancelamento, TIMEOUT_AUTOMATICO, esperas = ESPERAS_INSISTENTES,
+                    prazo = PRAZO_INSISTENTE, repetirForaDaRede = true)
+            } else {
+                Sigrh(usuario, senha, saida, cancelamento, if (automatico) TIMEOUT_AUTOMATICO else TIMEOUT)
+            }
         },
 ) {
     /**
      * Executa [acao]; [aoEscrever] recebe cada trecho da saída (linhas com "\n"), de qualquer thread.
      * [dia] e [observacao] valem só para o PIT (sem [dia], hoje).
      * O "⏹️ Cancelado." já vem na saída do cliente: não é impresso de novo aqui.
-     * [automatico]: a abertura pela Wi-Fi (timeout menor, marca "(automático)" no log).
+     * [automatico]: as ações automáticas (timeout menor, marca "(automático)" no log); no
+     * fechamento, também uma tentativa por minuto por até 10 min ([insistente]).
      * [refeicao] e [limiteRefeicao]: a resposta de "Saída Refeição" no fechamento (Configurações).
      */
     suspend fun executar(
@@ -48,7 +56,7 @@ class Executor(
             val texto = linha + "\n"
             synchronized(saida) { saida.append(texto) }
             aoEscrever(texto)
-        }, cancelamento, automatico)
+        }, cancelamento, automatico, acao)
         val resultado = when (acao) {
             Acao.ABRIR_PONTO -> sigrh.abrirPonto()
             Acao.FECHAR_PONTO -> sigrh.fecharPonto(refeicao, limiteRefeicao)
@@ -66,6 +74,12 @@ class Executor(
     }
 
     companion object {
+        /**
+         * O fechamento automático insiste: no horário da saída a pessoa pode estar andando pelo
+         * campus, com a rede indo e voltando. Os botões e as outras ações automáticas não.
+         */
+        fun insistente(acao: Acao, automatico: Boolean) = automatico && acao == Acao.FECHAR_PONTO
+
         /** Última linha não vazia da saída: o resultado que o cliente anuncia. */
         fun mensagemFinal(saida: String): String = saida.lines().lastOrNull { it.isNotBlank() }?.trim() ?: ""
     }

@@ -114,6 +114,10 @@ repositório e fica no histórico do Git (tag `v1.0.15`).
     - Execução: `FecharAutomaticoWorker` (WorkManager expedito, como o da Wi-Fi) chama
       `Execucao.fecharAutomatico`: "Fechar ponto (automático)" na tela e no log; mais de 30 min
       depois do horário (o sistema refez o trabalho), não fecha.
+    - Insiste mais que o botão (2.6.5, `Executor.insistente`): uma tentativa por minuto por até
+      10 min (`ESPERAS_INSISTENTES`, `PRAZO_INSISTENTE`), e "fora da rede do campus" antes do envio
+      também é repetido (andando pelo campus na hora da saída, a rede vai e volta). Se o sistema
+      parar o trabalho expedito no meio, o WorkManager o refaz e as tentativas recomeçam, até os 30 min.
     - Quem diz se está aberto é o SIGRH (`nucleo/FechamentoAutomatico.desfecho`): fechou segue como
       o botão (notificação, lembrete cancelado); sem
       entrada aberta ou cancelado, só o log; envio incerto notifica; outra falha notifica só se o app
@@ -152,7 +156,8 @@ ou seja, Android 12 ou mais novo desde a 2.6.0 (até a 2.5.x, o 7); compileSdk 3
   visto em 25/11 numa 1ª saída do dia) é respondido conforme as Configurações (`refeicao_modo`:
   0 Sim até um horário definido, `refeicao_horario`, padrão 14:00, e Não depois, padrão; 1 sempre Não;
   2 sempre Sim; o campo do horário só aparece na opção 0; `FecharPonto.almoco`, 2.6.4). `Resultado`: Sucesso, ForaDaRede, FalhaDeConexao,
-  Recusado, EnvioIncerto, Cancelado. Tentativas com esperas de 10/20/30/60 s.
+  Recusado, EnvioIncerto, Cancelado. Tentativas com esperas de 10/20/30/60 s (no fechamento
+  automático, 60 s até 10 min).
   Testes (JUnit 5) contra o `SigrhFalso` (MockWebServer) em `sigrh/src/test`.
 - `app/src/main/kotlin/io/github/fabiolimath/ponto/nucleo/` — regras sem Android, testadas na JVM
   (JUnit 4, `app/src/test`): `Acao`, `Executor` (roda a ação e grava o log), `Registro` (log),
