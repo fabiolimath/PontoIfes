@@ -6,6 +6,12 @@ import org.json.JSONObject
 object Atualizacao {
     const val REPO = "fabiolimath/PontoIfes"
     const val API_ULTIMA = "https://api.github.com/repos/$REPO/releases/latest"
+
+    /**
+     * A página do último release: o GitHub redireciona para ".../releases/tag/vX.Y.Z". Sem o limite
+     * da API (60 consultas por hora por IP, que numa rede compartilhada acaba e dá HTTP 403).
+     */
+    const val URL_ULTIMA = "https://github.com/$REPO/releases/latest"
     const val URL_SITE = "https://fabiolimath.github.io/PontoIfes/"
     const val URL_APPS_EXTERNOS = "${URL_SITE}#apps-externos"
     const val URL_DOWNLOAD = "https://github.com/$REPO/releases/latest/download/ponto-ifes.apk"
@@ -23,6 +29,10 @@ object Atualizacao {
         }
         return a.size > b.size
     }
+
+    /** A versão ("2.6.4") do endereço para onde ".../releases/latest" redireciona; null se não é um release. */
+    fun versaoDoRedirecionamento(endereco: String?): String? =
+        endereco?.let { Regex("/releases/tag/[vV]?([^/?#]+)").find(it) }?.groupValues?.get(1)
 
     /** A versão ("1.0.6") da resposta da API do GitHub para o último release. */
     fun versaoDaResposta(json: String): String =

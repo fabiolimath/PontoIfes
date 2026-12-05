@@ -172,7 +172,8 @@ ou seja, Android 12 ou mais novo desde a 2.6.0 (até a 2.5.x, o 7); compileSdk 3
   `RedeReceiver`, `AbrirAutomaticoWorker`), `FecharAutomatico.kt` (`FecharAutomatico`,
   `FecharAutomaticoReceiver`, `FecharAutomaticoWorker`), `RegistrarPitAutomatico.kt`
   (`RegistrarPitAutomatico`, `PitAutomaticoReceiver`, `PitAutomaticoWorker`), `HorariosActivity` (horários de cada
-  dia do fechamento automático), `Atualizador` (GitHub, Sobre),
+  dia do fechamento automático), `Atualizador` (GitHub, Sobre; desde a 2.6.5 lê a versão do
+  redirecionamento de `releases/latest`, sem o limite de 60 consultas/hora por IP da API, que fica de reserva),
   `PermissaoDeNotificacao`, `MascaraDeTexto`, `Dados.kt` (arquivos em `filesDir/data/`) e
   `Legado` (apaga as pastas `chaquopy` da versão Python).
 - `app/src/main/res/` — layouts, ícone do app (`mipmap-*`), atalhos (`xml/shortcuts.xml`, ícones

@@ -29,4 +29,13 @@ class AtualizacaoTest {
         assertEquals("1.0.6", Atualizacao.versaoDaResposta("""{"tag_name": "v1.0.6", "name": "x"}"""))
         assertEquals("2.0.0", Atualizacao.versaoDaResposta("""{"tag_name": "2.0.0"}"""))
     }
+
+    @Test
+    fun versao_do_redirecionamento() {
+        assertEquals("2.6.4",
+            Atualizacao.versaoDoRedirecionamento("https://github.com/fabiolimath/PontoIfes/releases/tag/v2.6.4"))
+        assertEquals("2.7.0", Atualizacao.versaoDoRedirecionamento("/fabiolimath/PontoIfes/releases/tag/2.7.0"))
+        assertEquals(null, Atualizacao.versaoDoRedirecionamento("https://github.com/fabiolimath/PontoIfes/releases"))
+        assertEquals(null, Atualizacao.versaoDoRedirecionamento(null))
+    }
 }
