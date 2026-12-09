@@ -32,6 +32,11 @@ android {
         targetSdk = 35
         versionCode = codigoDaVersao
         versionName = versao
+        // Commit do APK de teste (pr.yml); vazio no release oficial e no build local. Com ele,
+        // o "Verificar agora" procura também um APK de teste mais novo.
+        buildConfigField(
+            "String", "COMMIT_TESTE", "\"${System.getenv("PONTO_COMMIT_TESTE").orEmpty()}\""
+        )
     }
 
     signingConfigs {
