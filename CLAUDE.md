@@ -37,7 +37,8 @@ repositório e fica no histórico do Git (tag `v1.0.15`).
    última linha da saída), ativável nas Configurações; no Android 13+ pede a permissão ao abrir o app
    e ao salvar as Configurações. Na falha, botão **Tentar de novo** (reabre o app com os extras
    `acao` e, no PIT, `data`, com NEW_TASK|CLEAR_TASK). A notificação de falha fica na tela mesmo
-   depois de um sucesso da mesma ação (idents próprios). Ao fechar o ponto com sucesso (seg a sex),
+   depois de um sucesso da mesma ação (idents próprios). Ao abrir o ponto com sucesso (2.6.6), botão
+   **Fechar ponto**, o do lembrete; fechar o ponto apaga essa notificação. Ao fechar o ponto com sucesso (seg a sex),
    botão **Registrar PIT** do dia; o PIT apaga essa notificação.
    - **PIT automático** (2.3.0, item 11): com ele ligado, a notificação do fechamento não tem o
      botão. Os fechamentos do dia ficam em `ultimo_fechamento.txt` ("aaaa-mm-dd N").
