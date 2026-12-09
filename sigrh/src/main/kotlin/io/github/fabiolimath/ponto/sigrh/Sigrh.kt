@@ -63,9 +63,18 @@ class Sigrh(
 ) {
     private val tentativas get() = esperas.size + 1
 
-    /** Registra a entrada. "Já estava aberto" também é sucesso. */
+    /**
+     * Registra a entrada. "Já estava aberto" também é sucesso.
+     *
+     * Um envio incerto (o SIGRH não respondeu a tempo) é repetido, ao contrário do fechamento e do
+     * PIT: a nova tentativa faz o login de novo, e com a entrada já registrada o SIGRH mostra o
+     * ponto aberto, sem registrar duas vezes. Aí o resultado diz que a entrada foi registrada.
+     */
     suspend fun abrirPonto(): Resultado =
-        executar(falha = { "🔓❌ SIGRH: entrada não registrada: $it" }) { sessao ->
+        executar(
+            falha = { "🔓❌ SIGRH: entrada não registrada: $it" },
+            depoisDeIncerto = AbrirPonto::confirmada,
+        ) { sessao ->
             AbrirPonto.abrir(sessao, usuario, senha, cancelamento)
         }
 
@@ -112,22 +121,30 @@ class Sigrh(
      * incertos param na hora; os outros erros (rede, página inesperada) são repetidos depois
      * das [esperas], até o [prazo]. Com [repetirForaDaRede], a recusa "fora da rede" também (só o
      * fechamento a usa, e lá ela vem antes do envio final).
+     *
+     * Com [depoisDeIncerto], o envio incerto também é repetido (só a abertura, que confere na nova
+     * tentativa se a entrada ficou registrada): um sucesso depois dele tem a mensagem trocada por
+     * [depoisDeIncerto], e uma falha continua sendo envio incerto.
      */
     private suspend fun executar(
         falha: (String) -> String,
         conferirCredenciais: Boolean = true,
         dica: String = DICA_WIFI,
         repetirForaDaRede: Boolean = false,
+        depoisDeIncerto: ((String) -> String)? = null,
         acao: suspend (Sessao) -> String,
     ): Resultado {
         if (conferirCredenciais && (usuario.isEmpty() || senha.isEmpty())) return semCredenciais()
         val inicio = cronometro()
         var erro: Exception? = null
+        var incerto: Incerto? = null
         try {
             for (tentativa in 1..tentativas) {
                 cancelamento.conferir()
                 try {
-                    return fim(Resultado.Sucesso(acao(Sessao(base, cancelamento, timeout))))
+                    val mensagem = acao(Sessao(base, cancelamento, timeout))
+                    return fim(Resultado.Sucesso(
+                        if (incerto != null && depoisDeIncerto != null) depoisDeIncerto(mensagem) else mensagem))
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Cancelado) {
@@ -142,7 +159,11 @@ class Sigrh(
                     if (!esperarParaRepetir(tentativa, inicio)) break
                 } catch (e: Incerto) {
                     erro = e
-                    break
+                    if (depoisDeIncerto == null) break
+                    incerto = e
+                    saida("Tentativa $tentativa: ${e.message}")
+                    saida("Conferindo numa nova tentativa se ficou registrado...")
+                    if (!esperarParaRepetir(tentativa, inicio)) break
                 } catch (e: Exception) {
                     // Uma requisição interrompida pelo Cancelar chega aqui como erro de rede.
                     cancelamento.conferir()
@@ -155,8 +176,10 @@ class Sigrh(
         } catch (e: Cancelado) {
             return fim(Resultado.Cancelado)
         }
-        val mensagem = falha(resumir(erro!!, dica))
-        return fim(when (val e = erro) {
+        // Depois de um envio incerto, uma falha seguinte (sem rede, por exemplo) não diz se registrou.
+        val ultimo = incerto ?: erro!!
+        val mensagem = falha(resumir(ultimo, dica))
+        return fim(when (val e = ultimo) {
             is Recusa -> if (e.foraDaRede) Resultado.ForaDaRede(mensagem) else Resultado.Recusado(mensagem)
             is Incerto -> Resultado.EnvioIncerto(mensagem)
             is ForaDaRedeAinda -> Resultado.ForaDaRede(mensagem)

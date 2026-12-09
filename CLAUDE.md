@@ -37,7 +37,8 @@ repositório e fica no histórico do Git (tag `v1.0.15`).
    última linha da saída), ativável nas Configurações; no Android 13+ pede a permissão ao abrir o app
    e ao salvar as Configurações. Na falha, botão **Tentar de novo** (reabre o app com os extras
    `acao` e, no PIT, `data`, com NEW_TASK|CLEAR_TASK). A notificação de falha fica na tela mesmo
-   depois de um sucesso da mesma ação (idents próprios). Ao fechar o ponto com sucesso (seg a sex),
+   depois de um sucesso da mesma ação (idents próprios). Ao abrir o ponto com sucesso (2.6.6), botão
+   **Fechar ponto**, o do lembrete; fechar o ponto apaga essa notificação. Ao fechar o ponto com sucesso (seg a sex),
    botão **Registrar PIT** do dia; o PIT apaga essa notificação.
    - **PIT automático** (2.3.0, item 11): com ele ligado, a notificação do fechamento não tem o
      botão. Os fechamentos do dia ficam em `ultimo_fechamento.txt` ("aaaa-mm-dd N").
@@ -152,6 +153,9 @@ ou seja, Android 12 ou mais novo desde a 2.6.0 (até a 2.5.x, o 7); compileSdk 3
   antes do http, que o Android bloqueia). Erros de rede vão ao log com uma linha "Detalhe:".
   No abrir, login que cai no portal (é o que o SIGRH faz com entrada aberta) abre a tela do ponto
   pelo link do portal; sem ela (ou com o IP recusado), responde "o ponto já estava aberto" (2.6.3).
+  Envio incerto no abrir (2.6.6) é repetido, ao contrário do fechar e do PIT: o novo login vê a
+  entrada aberta e o resultado vira "entrada registrada ... (confirmada numa nova tentativa)";
+  o envio final do abrir espera 30 s mesmo no automático.
   No fechar, o campo obrigatório "Saída Refeição" (`saidaAlmoco`, radio Sim/Não com Sim marcado,
   visto em 25/11 numa 1ª saída do dia) é respondido conforme as Configurações (`refeicao_modo`:
   0 Sim até um horário definido, `refeicao_horario`, padrão 14:00, e Não depois, padrão; 1 sempre Não;
@@ -232,6 +236,9 @@ ou seja, Android 12 ou mais novo desde a 2.6.0 (até a 2.5.x, o 7); compileSdk 3
 - Para testar um PR, o autor instala no celular o APK de teste (mesma chave, instala por cima):
   `https://github.com/fabiolimath/PontoIfes/releases/download/teste/ponto-ifes.apk`. O pré-release
   `teste` é sempre o do último PR que rodou e não conta como "latest".
+  Esse APK leva o commit (`BuildConfig.COMMIT_TESTE`, de `PONTO_COMMIT_TESTE` no `pr.yml`; vazio no
+  release) e, nele, o Verificar agora (2.6.6) também oferece o APK de teste de outro commit, se não for
+  versão menor (`Atualizacao.oferta`); o Sobre mostra o commit.
 - A cópia local do autor (fora da pasta do Mega) ainda serve para builds debug via adb
   (`./gradlew installDebug`, pacote `.debug` que instala ao lado do oficial), mas não é mais
   necessária para testar.

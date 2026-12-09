@@ -41,19 +41,24 @@ object Notificacoes {
     fun diaUtil(dia: LocalDate) = dia.dayOfWeek !in setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
 
     /**
-     * As notificações de sucesso a apagar antes de executar [acao]: a da própria ação e, no PIT, a do
-     * fechamento (que tem o botão "Registrar PIT"). A de falha fica, para não sumir o registro do erro.
+     * As notificações de sucesso a apagar antes de executar [acao]: a da própria ação e a que tem o
+     * botão dela: no fechamento, a da abertura ("Fechar ponto"); no PIT, a do fechamento ("Registrar
+     * PIT"). A de falha fica, para não sumir o registro do erro.
      */
-    fun apagarAntes(acao: Acao): List<Int> =
-        listOf(ident(acao)) + if (acao == Acao.REGISTRAR_PIT) listOf(ident(Acao.FECHAR_PONTO)) else emptyList()
+    fun apagarAntes(acao: Acao): List<Int> = listOf(ident(acao)) + when (acao) {
+        Acao.ABRIR_PONTO -> emptyList()
+        Acao.FECHAR_PONTO -> listOf(ident(Acao.ABRIR_PONTO))
+        Acao.REGISTRAR_PIT -> listOf(ident(Acao.FECHAR_PONTO))
+    }
 
     /**
      * A notificação do resultado de [acao], ou null se as notificações estão desligadas.
      * [titulo] é o status ("Abrir ponto: concluído."), [codigo] o código de saída (0 = sucesso) e
      * [dia] a data do PIT, se foi de outro dia.
      *
-     * Na falha: botão "Tentar de novo" (com a mesma data do PIT). Ao fechar o ponto com sucesso num dia
-     * útil: botão "Registrar PIT" do dia, a menos que o PIT automático esteja ligado.
+     * Na falha: botão "Tentar de novo" (com a mesma data do PIT). Ao abrir o ponto com sucesso: botão
+     * "Fechar ponto", como no lembrete. Ao fechar o ponto com sucesso num dia útil: botão "Registrar
+     * PIT" do dia, a menos que o PIT automático esteja ligado.
      */
     fun aviso(
         acao: Acao,
@@ -71,6 +76,7 @@ object Notificacoes {
                 "Tentar de novo", acao,
                 if (acao == Acao.REGISTRAR_PIT && dia != null) Mascara.escreverData(dia) else null,
             )
+            acao == Acao.ABRIR_PONTO -> BotaoDeAviso(Acao.FECHAR_PONTO.rotulo, Acao.FECHAR_PONTO)
             acao == Acao.FECHAR_PONTO && diaUtil(hoje) && !preferencias.pitAutomatico ->
                 BotaoDeAviso(Acao.REGISTRAR_PIT.rotulo, Acao.REGISTRAR_PIT)
             else -> null

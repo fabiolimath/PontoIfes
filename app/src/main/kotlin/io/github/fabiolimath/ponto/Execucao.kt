@@ -248,7 +248,8 @@ object Execucao {
             when (FechamentoAutomatico.desfecho(resultado, pontoAbertoNoApp)) {
                 DesfechoDoFechamento.FECHADO -> passo("concluir o fechamento automático") {
                     // A notificação nova aparece de novo, em vez de substituir em silêncio a anterior.
-                    Notificador.cancelar(app, Notificacoes.ident(Acao.FECHAR_PONTO))
+                    // Some também a da abertura, cujo botão "Fechar ponto" não serve mais.
+                    for (ident in Notificacoes.apagarAntes(Acao.FECHAR_PONTO)) Notificador.cancelar(app, ident)
                     depoisDeExecutar(app, Acao.FECHAR_PONTO, null, codigo, saida)
                 }
                 DesfechoDoFechamento.NOTIFICAR_FALHA -> passo("mostrar a notificação") {

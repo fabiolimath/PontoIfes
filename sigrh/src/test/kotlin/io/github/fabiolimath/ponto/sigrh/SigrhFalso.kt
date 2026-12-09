@@ -46,6 +46,9 @@ class SigrhFalso(private val responder: (Pedido) -> String) : AutoCloseable {
     val pedidos = CopyOnWriteArrayList<Pedido>()
     val linhas = CopyOnWriteArrayList<String>()
 
+    /** Chamado uma vez, depois de responder ao primeiro envio do registro do ponto (POST em PONTO). */
+    @Volatile var depoisDoRegistro: (() -> Unit)? = null
+
     /** Toda a saída, como o `capsys.readouterr().out`. */
     val saida: String get() = linhas.joinToString("\n")
 
@@ -56,6 +59,9 @@ class SigrhFalso(private val responder: (Pedido) -> String) : AutoCloseable {
                     request.getHeader("Content-Type") ?: "")
                 pedidos += pedido
                 val pagina = responder(pedido)
+                if (pedido.metodo == "POST" && pedido.caminho == PONTO) {
+                    depoisDoRegistro?.let { depoisDoRegistro = null; it() }
+                }
                 if (pagina == QUEDA) return MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)
                 return MockResponse().setBody(pagina).setHeader("Content-Type", "text/html; charset=UTF-8")
             }
