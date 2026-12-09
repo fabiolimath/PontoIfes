@@ -40,9 +40,15 @@ class NotificacoesTest {
     }
 
     @Test
-    fun sem_botao_do_pit_no_fim_de_semana_nem_em_outras_acoes() {
+    fun abrir_com_sucesso_tem_o_botao_fechar_ponto() {
+        val botao = BotaoDeAviso("Fechar ponto", Acao.FECHAR_PONTO)
+        assertEquals(botao, Notificacoes.aviso(Acao.ABRIR_PONTO, "t", "ok", 0, null, Preferencias(), terca)!!.botao)
+        assertEquals(botao, Notificacoes.aviso(Acao.ABRIR_PONTO, "t", "ok", 0, null, Preferencias(), sabado)!!.botao)
+    }
+
+    @Test
+    fun sem_botao_do_pit_no_fim_de_semana_nem_no_pit() {
         assertNull(Notificacoes.aviso(Acao.FECHAR_PONTO, "t", "ok", 0, null, Preferencias(), sabado)!!.botao)
-        assertNull(Notificacoes.aviso(Acao.ABRIR_PONTO, "t", "ok", 0, null, Preferencias(), terca)!!.botao)
         assertNull(Notificacoes.aviso(Acao.REGISTRAR_PIT, "t", "ok", 0, null, Preferencias(), terca)!!.botao)
     }
 
@@ -78,6 +84,8 @@ class NotificacoesTest {
     @Test
     fun apaga_so_as_de_sucesso() {
         assertEquals(listOf(1), Notificacoes.apagarAntes(Acao.ABRIR_PONTO))
+        // O fechamento apaga também a da abertura (a que tem o botão Fechar ponto).
+        assertEquals(listOf(2, 1), Notificacoes.apagarAntes(Acao.FECHAR_PONTO))
         // O PIT apaga também a do fechamento (a que tem o botão Registrar PIT).
         assertEquals(listOf(3, 2), Notificacoes.apagarAntes(Acao.REGISTRAR_PIT))
     }
