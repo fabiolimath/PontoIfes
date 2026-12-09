@@ -153,6 +153,9 @@ ou seja, Android 12 ou mais novo desde a 2.6.0 (até a 2.5.x, o 7); compileSdk 3
   antes do http, que o Android bloqueia). Erros de rede vão ao log com uma linha "Detalhe:".
   No abrir, login que cai no portal (é o que o SIGRH faz com entrada aberta) abre a tela do ponto
   pelo link do portal; sem ela (ou com o IP recusado), responde "o ponto já estava aberto" (2.6.3).
+  Envio incerto no abrir (2.6.6) é repetido, ao contrário do fechar e do PIT: o novo login vê a
+  entrada aberta e o resultado vira "entrada registrada ... (confirmada numa nova tentativa)";
+  o envio final do abrir espera 30 s mesmo no automático.
   No fechar, o campo obrigatório "Saída Refeição" (`saidaAlmoco`, radio Sim/Não com Sim marcado,
   visto em 25/11 numa 1ª saída do dia) é respondido conforme as Configurações (`refeicao_modo`:
   0 Sim até um horário definido, `refeicao_horario`, padrão 14:00, e Não depois, padrão; 1 sempre Não;

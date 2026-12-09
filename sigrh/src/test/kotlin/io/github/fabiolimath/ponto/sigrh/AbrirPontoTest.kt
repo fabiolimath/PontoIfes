@@ -87,13 +87,14 @@ class AbrirPontoTest {
     }
 
     @Test
-    fun `sem mensagem de sucesso nao diz que registrou`() {
+    fun `sem mensagem de sucesso confere de novo e nao diz que registrou`() {
         paginas["registro"] = PONTO_FECHADO
 
         val r = abrir()
 
+        // Cada tentativa vê o ponto fechado de novo, então reenvia; nunca diz que registrou.
         assertIs<Resultado.EnvioIncerto>(r)
-        assertEquals(1, registros().size) // não repete: poderia registrar duas vezes
+        assertEquals(TENTATIVAS, registros().size)
         assertTrue("não confirmou" in falso.saida && "registrada às" !in falso.saida)
     }
 
@@ -244,14 +245,41 @@ class AbrirPontoTest {
     }
 
     @Test
-    fun `falha ao enviar o registro nao repete`() {
+    fun `falha ao enviar o registro confere numa nova tentativa`() {
+        // O envio cai, mas a entrada ficou registrada: no novo login, o ponto aparece aberto.
         paginas["registro"] = QUEDA
+        falso.depoisDoRegistro = { paginas["apos_login"] = PONTO_ABERTO }
+
+        val r = abrir()
+
+        assertIs<Resultado.Sucesso>(r)
+        assertEquals(1, registros().size) // não registra duas vezes
+        assertEquals("✅🔓🕑 SIGRH: entrada registrada às 07:46:40 (confirmada numa nova tentativa)", r.mensagem)
+        assertTrue("Conferindo numa nova tentativa" in falso.saida)
+    }
+
+    @Test
+    fun `falha ao enviar o registro e depois sem rede continua incerto`() {
+        paginas["registro"] = QUEDA
+        falso.depoisDoRegistro = { paginas["apos_login"] = QUEDA }
 
         val r = abrir()
 
         assertIs<Resultado.EnvioIncerto>(r)
         assertEquals(1, registros().size)
-        assertTrue("confira no SIGRH" in falso.saida)
+        assertTrue("falha ao enviar o registro" in r.mensagem && "confira no SIGRH" in r.mensagem)
+    }
+
+    @Test
+    fun `falha ao enviar o registro e o ponto continua fechado registra de novo`() {
+        paginas["registro"] = QUEDA
+        falso.depoisDoRegistro = { paginas["registro"] = SUCESSO }
+
+        val r = abrir()
+
+        assertIs<Resultado.Sucesso>(r)
+        assertEquals(2, registros().size)
+        assertEquals("✅🔓🕑 SIGRH: entrada registrada às 07:46:40", r.mensagem)
     }
 
     @Test

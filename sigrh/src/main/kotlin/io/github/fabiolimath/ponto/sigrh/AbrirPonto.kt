@@ -57,8 +57,22 @@ internal object AbrirPonto {
         if (pagina.form(FORM) != null && !semIp && (temBotao(pagina, BTN_SAIDA) || temBotao(pagina, BTN_ENTRADA))) {
             return registrarEntrada(sessao, pagina, cancelamento)
         }
-        return "🔓ℹ️ SIGRH: o ponto já estava aberto"
+        return JA_ABERTO
     }
+
+    private const val JA_ABERTO = "🔓ℹ️ SIGRH: o ponto já estava aberto"
+    private const val REGISTRADA = "✅🔓🕑 SIGRH: entrada registrada"
+
+    /**
+     * A mensagem de uma tentativa depois de um envio incerto: o ponto "já estava aberto" é a entrada
+     * daquele envio, que ficou registrada.
+     */
+    fun confirmada(mensagem: String): String =
+        if (mensagem.startsWith(JA_ABERTO)) {
+            mensagem.replaceFirst(JA_ABERTO, REGISTRADA) + " (confirmada numa nova tentativa)"
+        } else {
+            mensagem
+        }
 
     fun erros(pagina: Pagina) = mensagens(pagina, "erros") + mensagens(pagina, "warning")
 
@@ -107,7 +121,7 @@ internal object AbrirPonto {
     /** Clica em "Registrar Entrada" e confere a resposta; devolve a mensagem de sucesso. */
     private suspend fun registrarEntrada(sessao: Sessao, pagina: Pagina, cancelamento: Cancelamento): String {
         if (temBotao(pagina, BTN_SAIDA)) {
-            return compactar("🔓ℹ️ SIGRH: o ponto já estava aberto ${descrever(pagina)}")
+            return compactar("$JA_ABERTO ${descrever(pagina)}")
         }
         if (erros(pagina).any { ERRO_DE_IP.containsMatchIn(it) }) throw ForaDaRedeAinda(FORA_DA_REDE)
         if (!temBotao(pagina, BTN_ENTRADA)) {
@@ -124,7 +138,9 @@ internal object AbrirPonto {
         ))
         // Última chance de cancelar: depois do envio final, o registro segue até o fim.
         cancelamento.conferir()
-        val resposta = enviarFinal("falha ao enviar o registro") { sessao.enviar(PONTO, corpo) }
+        // O envio espera ao menos 30 s, mesmo na abertura automática (15 s nas outras requisições):
+        // em 09/12 o SIGRH registrou a entrada mas demorou mais que 15 s para responder.
+        val resposta = enviarFinal("falha ao enviar o registro") { sessao.enviar(PONTO, corpo, TIMEOUT) }
 
         val final = resposta.pagina
         val problemas = erros(final)
@@ -134,6 +150,6 @@ internal object AbrirPonto {
         if (!sucesso && !temBotao(final, BTN_SAIDA)) {
             throw Incerto("o SIGRH não confirmou a entrada; confira no SIGRH")
         }
-        return compactar("✅🔓🕑 SIGRH: entrada registrada ${descrever(final)}")
+        return compactar("$REGISTRADA ${descrever(final)}")
     }
 }
