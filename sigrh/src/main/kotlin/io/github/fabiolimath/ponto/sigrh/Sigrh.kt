@@ -66,8 +66,8 @@ class Sigrh(
     /**
      * Registra a entrada. "Já estava aberto" também é sucesso.
      *
-     * Um envio incerto (o SIGRH não respondeu a tempo) é repetido, ao contrário do fechamento e do
-     * PIT: a nova tentativa faz o login de novo, e com a entrada já registrada o SIGRH mostra o
+     * Um envio incerto (o SIGRH não respondeu a tempo) é repetido, como no PIT e ao contrário do
+     * fechamento: a nova tentativa faz o login de novo, e com a entrada já registrada o SIGRH mostra o
      * ponto aberto, sem registrar duas vezes. Aí o resultado diz que a entrada foi registrada.
      */
     suspend fun abrirPonto(): Resultado =
@@ -92,7 +92,11 @@ class Sigrh(
 
     /**
      * Registra o PIT de [dia] (padrão: hoje) com a [observacao] (vazia vira a padrão).
-     * Sábado e domingo: nada é feito, e o resultado é sucesso.
+     * Sábado e domingo: nada é feito, e o resultado é sucesso. 00:00 horas calculadas pelo SIGRH
+     * (PIT já registrado, ou ponto do dia com 8 horas ou mais) também é sucesso, sem enviar.
+     *
+     * Como na abertura, um envio incerto é repetido: a nova tentativa vê 00:00 horas se o PIT
+     * ficou registrado, sem registrar duas vezes.
      */
     suspend fun registrarPit(
         dia: LocalDate = LocalDate.now(relogio),
@@ -111,6 +115,7 @@ class Sigrh(
             falha = { "📋❌ SIGRH: PIT de $data não registrado: $it" },
             conferirCredenciais = false,
             dica = DICA_INTERNET,
+            depoisDeIncerto = RegistrarPit::confirmado,
         ) {
             RegistrarPit.registrar(it, data, obs, usuario, senha, cancelamento, saida)
         }
@@ -122,8 +127,8 @@ class Sigrh(
      * das [esperas], até o [prazo]. Com [repetirForaDaRede], a recusa "fora da rede" também (só o
      * fechamento a usa, e lá ela vem antes do envio final).
      *
-     * Com [depoisDeIncerto], o envio incerto também é repetido (só a abertura, que confere na nova
-     * tentativa se a entrada ficou registrada): um sucesso depois dele tem a mensagem trocada por
+     * Com [depoisDeIncerto], o envio incerto também é repetido (a abertura e o PIT, que conferem na
+     * nova tentativa se ficou registrado): um sucesso depois dele tem a mensagem trocada por
      * [depoisDeIncerto], e uma falha continua sendo envio incerto.
      */
     private suspend fun executar(
