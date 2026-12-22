@@ -158,6 +158,44 @@ class RegistrarPitTest {
         assertTrue(falso.linhas.any { it.startsWith("Tentativa 1 falhou") })
     }
 
+    /** Cliente como o do PIT automático, sem esperas de verdade; cada leitura do cronômetro anda [passo] ms. */
+    private fun registrarInsistente(passo: Long = 0): Resultado {
+        var agora = 0L
+        val cliente = Sigrh("usuario", "senha", { falso.linhas += it }, Cancelamento(),
+            base = falso.servidor.url("").toString().trimEnd('/'), esperas = ESPERAS_INSISTENTES.map { 0L },
+            relogio = SigrhFalso.RELOGIO, prazo = PRAZO_INSISTENTE, repetirForaDaRede = true,
+            cronometro = { agora.also { agora += passo } })
+        return runBlocking { cliente.registrarPit(DIA) }
+    }
+
+    @Test
+    fun `automatico tenta onze vezes uma por minuto`() {
+        paginas["login"] = "<html>manutenção</html>"
+
+        assertEquals(1, registrarInsistente().codigo)
+        assertEquals(11, falso.linhas.count { "falhou" in it })
+        assertTrue(envios().isEmpty())
+    }
+
+    @Test
+    fun `automatico para no prazo de 10 minutos`() {
+        paginas["login"] = "<html>manutenção</html>"
+
+        val r = registrarInsistente(passo = 120_000)
+
+        assertEquals(6, falso.linhas.count { "falhou" in it })
+        assertTrue(falso.linhas.any { "passaria de 10 min" in it })
+        assertEquals(1, r.codigo)
+    }
+
+    @Test
+    fun `automatico nao repete queda ao enviar`() {
+        paginas["cadastro"] = QUEDA
+
+        assertIs<Resultado.EnvioIncerto>(registrarInsistente())
+        assertEquals(1, envios().size)
+    }
+
     @Test
     fun `fim de semana nao faz nada`() {
         val r = registrar(LocalDate.of(2026, 10, 4))

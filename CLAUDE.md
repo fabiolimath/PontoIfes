@@ -138,6 +138,8 @@ repositório e fica no histórico do Git (tag `v1.0.15`).
       "Registrar PIT (automático)" na tela e no log; com outra ação em andamento, `Result.retry()`.
       Notifica como o botão; o Tentar de novo da falha leva a data do dia. Se o sistema só roda o
       trabalho num dia seguinte, registra o PIT do dia previsto.
+    - Insiste como o fechamento automático (2.6.7, `Executor.insistente`): uma tentativa por minuto
+      por até 10 min; recusas e envio incerto não repetem (o "fora da rede" não se aplica ao PIT).
     - O aviso de bateria ao salvar vale também para esta opção.
 
 ## Estrutura
@@ -161,7 +163,7 @@ ou seja, Android 12 ou mais novo desde a 2.6.0 (até a 2.5.x, o 7); compileSdk 3
   0 Sim até um horário definido, `refeicao_horario`, padrão 14:00, e Não depois, padrão; 1 sempre Não;
   2 sempre Sim; o campo do horário só aparece na opção 0; `FecharPonto.almoco`, 2.6.4). `Resultado`: Sucesso, ForaDaRede, FalhaDeConexao,
   Recusado, EnvioIncerto, Cancelado. Tentativas com esperas de 10/20/30/60 s (no fechamento
-  automático, 60 s até 10 min).
+  e no PIT automáticos, 60 s até 10 min).
   Testes (JUnit 5) contra o `SigrhFalso` (MockWebServer) em `sigrh/src/test`.
 - `app/src/main/kotlin/io/github/fabiolimath/ponto/nucleo/` — regras sem Android, testadas na JVM
   (JUnit 4, `app/src/test`): `Acao`, `Executor` (roda a ação e grava o log), `Registro` (log),

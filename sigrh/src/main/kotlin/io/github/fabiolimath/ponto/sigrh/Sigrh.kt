@@ -20,8 +20,8 @@ internal const val AUSENCIA = "/sigrh/dap/ausencia/form.jsf"
 val ESPERAS: List<Long> = listOf(10, 20, 30, 60)
 
 /**
- * O fechamento automático insiste mais: uma tentativa por minuto durante [PRAZO_INSISTENTE], porque
- * no horário da saída a pessoa pode estar andando pelo campus, entre uma rede e outra.
+ * O fechamento e o PIT automáticos insistem mais: uma tentativa por minuto durante [PRAZO_INSISTENTE],
+ * porque no horário da saída a pessoa pode estar andando pelo campus, entre uma rede e outra.
  */
 val ESPERAS_INSISTENTES: List<Long> = List(10) { 60L }
 
@@ -42,7 +42,7 @@ internal const val DICA_INTERNET = "Confira se está conectado à internet."
  *
  * @param cancelamento o botão Cancelar (ver [Cancelamento]).
  * @param timeout por requisição, em segundos ([TIMEOUT_AUTOMATICO] nas ações automáticas).
- * @param esperas entre as tentativas, em segundos ([ESPERAS_INSISTENTES] no fechamento automático).
+ * @param esperas entre as tentativas, em segundos ([ESPERAS_INSISTENTES] no fechamento e no PIT automáticos).
  * @param prazo em segundos desde o início: não espera para tentar de novo se a espera passaria dele.
  * @param repetirForaDaRede no fechamento, "fora da rede do campus" antes do envio também é repetido
  *   (o celular pode ter caído nos dados móveis por um momento).
