@@ -138,6 +138,8 @@ repositório e fica no histórico do Git (tag `v1.0.15`).
       "Registrar PIT (automático)" na tela e no log; com outra ação em andamento, `Result.retry()`.
       Notifica como o botão; o Tentar de novo da falha leva a data do dia. Se o sistema só roda o
       trabalho num dia seguinte, registra o PIT do dia previsto.
+    - Insiste como o fechamento automático (2.6.7, `Executor.insistente`): uma tentativa por minuto
+      por até 10 min; recusas não repetem (o "fora da rede" não se aplica ao PIT).
     - O aviso de bateria ao salvar vale também para esta opção.
 
 ## Estrutura
@@ -153,15 +155,19 @@ ou seja, Android 12 ou mais novo desde a 2.6.0 (até a 2.5.x, o 7); compileSdk 3
   antes do http, que o Android bloqueia). Erros de rede vão ao log com uma linha "Detalhe:".
   No abrir, login que cai no portal (é o que o SIGRH faz com entrada aberta) abre a tela do ponto
   pelo link do portal; sem ela (ou com o IP recusado), responde "o ponto já estava aberto" (2.6.3).
-  Envio incerto no abrir (2.6.6) é repetido, ao contrário do fechar e do PIT: o novo login vê a
+  Envio incerto no abrir (2.6.6) é repetido, ao contrário do fechar: o novo login vê a
   entrada aberta e o resultado vira "entrada registrada ... (confirmada numa nova tentativa)";
   o envio final do abrir espera 30 s mesmo no automático.
+  No PIT (2.6.7), 00:00 horas calculadas pelo SIGRH (PIT já registrado, ou ponto do dia com 8 h ou
+  mais) é sucesso sem enviar ("nada a registrar"; enviar com zero dá erro no SIGRH, diz o autor),
+  e o envio incerto também é repetido: a nova tentativa vê 00:00 e o resultado vira
+  "PIT registrado (confirmado numa nova tentativa ...)". Não há risco de registrar duas vezes.
   No fechar, o campo obrigatório "Saída Refeição" (`saidaAlmoco`, radio Sim/Não com Sim marcado,
   visto em 25/11 numa 1ª saída do dia) é respondido conforme as Configurações (`refeicao_modo`:
   0 Sim até um horário definido, `refeicao_horario`, padrão 14:00, e Não depois, padrão; 1 sempre Não;
   2 sempre Sim; o campo do horário só aparece na opção 0; `FecharPonto.almoco`, 2.6.4). `Resultado`: Sucesso, ForaDaRede, FalhaDeConexao,
   Recusado, EnvioIncerto, Cancelado. Tentativas com esperas de 10/20/30/60 s (no fechamento
-  automático, 60 s até 10 min).
+  e no PIT automáticos, 60 s até 10 min).
   Testes (JUnit 5) contra o `SigrhFalso` (MockWebServer) em `sigrh/src/test`.
 - `app/src/main/kotlin/io/github/fabiolimath/ponto/nucleo/` — regras sem Android, testadas na JVM
   (JUnit 4, `app/src/test`): `Acao`, `Executor` (roda a ação e grava o log), `Registro` (log),

@@ -37,11 +37,12 @@ class ExecutorTest {
     }
 
     @Test
-    fun so_o_fechamento_automatico_insiste() {
+    fun fechamento_e_pit_automaticos_insistem() {
         assertTrue(Executor.insistente(Acao.FECHAR_PONTO, automatico = true))
         assertFalse(Executor.insistente(Acao.FECHAR_PONTO, automatico = false))
         assertFalse(Executor.insistente(Acao.ABRIR_PONTO, automatico = true))
-        assertFalse(Executor.insistente(Acao.REGISTRAR_PIT, automatico = true))
+        assertTrue(Executor.insistente(Acao.REGISTRAR_PIT, automatico = true))
+        assertFalse(Executor.insistente(Acao.REGISTRAR_PIT, automatico = false))
     }
 
     @Test

@@ -1,5 +1,6 @@
 package io.github.fabiolimath.ponto.sigrh
 
+import io.github.fabiolimath.ponto.sigrh.SigrhFalso.Companion.TENTATIVAS
 import kotlinx.coroutines.runBlocking
 import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicBoolean
@@ -123,28 +124,56 @@ class RegistrarPitTest {
     }
 
     @Test
-    fun `sem confirmacao nao repete`() {
+    fun `sem confirmacao repete e continua incerto`() {
         paginas["cadastro"] = FORM
 
         assertIs<Resultado.EnvioIncerto>(registrar())
-        assertEquals(1, envios().size)
+        assertEquals(TENTATIVAS, envios().size)
         assertTrue("confira no SIGRH" in falso.saida)
     }
 
+    /** O envio cai, mas o PIT fica registrado: a partir daí o SIGRH calcula 00:00 horas. */
+    private fun quedaQueRegistra() {
+        falso.close()
+        falso = SigrhFalso { p ->
+            if (p.multipart) {
+                paginas["horas"] = ZERO
+                QUEDA
+            } else {
+                responder(p)
+            }
+        }
+    }
+
     @Test
-    fun `queda de rede ao enviar nao repete`() {
+    fun `queda ao enviar confere numa nova tentativa`() {
+        quedaQueRegistra()
+
+        val r = registrar()
+
+        assertEquals(Resultado.Sucesso(
+            "📋✅ SIGRH: PIT registrado (confirmado numa nova tentativa: 00:00 horas a registrar)"), r)
+        assertEquals(1, envios().size)
+        assertTrue(falso.linhas.any { "Conferindo numa nova tentativa" in it })
+    }
+
+    @Test
+    fun `queda sempre continua incerto`() {
         paginas["cadastro"] = QUEDA
 
         assertIs<Resultado.EnvioIncerto>(registrar())
-        assertEquals(1, envios().size)
+        assertEquals(TENTATIVAS, envios().size)
         assertTrue("confira no SIGRH" in falso.saida)
     }
 
     @Test
-    fun `zero horas nao envia`() {
+    fun `zero horas e sucesso sem enviar`() {
         paginas["horas"] = ZERO
 
-        assertEquals(1, registrar().codigo)
+        val r = registrar()
+
+        assertIs<Resultado.Sucesso>(r)
+        assertTrue(r.mensagem.startsWith("📋✅ SIGRH: nada a registrar para 05/10/2026"))
         assertTrue(envios().isEmpty())
     }
 
@@ -156,6 +185,52 @@ class RegistrarPitTest {
 
         assertIs<Resultado.Sucesso>(registrar())
         assertTrue(falso.linhas.any { it.startsWith("Tentativa 1 falhou") })
+    }
+
+    /** Cliente como o do PIT automático, sem esperas de verdade; cada leitura do cronômetro anda [passo] ms. */
+    private fun registrarInsistente(passo: Long = 0): Resultado {
+        var agora = 0L
+        val cliente = Sigrh("usuario", "senha", { falso.linhas += it }, Cancelamento(),
+            base = falso.servidor.url("").toString().trimEnd('/'), esperas = ESPERAS_INSISTENTES.map { 0L },
+            relogio = SigrhFalso.RELOGIO, prazo = PRAZO_INSISTENTE, repetirForaDaRede = true,
+            cronometro = { agora.also { agora += passo } })
+        return runBlocking { cliente.registrarPit(DIA) }
+    }
+
+    @Test
+    fun `automatico tenta onze vezes uma por minuto`() {
+        paginas["login"] = "<html>manutenção</html>"
+
+        assertEquals(1, registrarInsistente().codigo)
+        assertEquals(11, falso.linhas.count { "falhou" in it })
+        assertTrue(envios().isEmpty())
+    }
+
+    @Test
+    fun `automatico para no prazo de 10 minutos`() {
+        paginas["login"] = "<html>manutenção</html>"
+
+        val r = registrarInsistente(passo = 120_000)
+
+        assertEquals(6, falso.linhas.count { "falhou" in it })
+        assertTrue(falso.linhas.any { "passaria de 10 min" in it })
+        assertEquals(1, r.codigo)
+    }
+
+    @Test
+    fun `automatico confere queda ao enviar`() {
+        quedaQueRegistra()
+
+        assertIs<Resultado.Sucesso>(registrarInsistente())
+        assertEquals(1, envios().size)
+    }
+
+    @Test
+    fun `automatico nao repete recusa`() {
+        paginas["cadastro"] = JA_EXISTE
+
+        assertIs<Resultado.Recusado>(registrarInsistente())
+        assertEquals(1, envios().size)
     }
 
     @Test

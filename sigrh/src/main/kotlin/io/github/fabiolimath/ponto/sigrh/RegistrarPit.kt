@@ -43,10 +43,21 @@ internal object RegistrarPit {
     ): String {
         val portal = entrarNoPortal(sessao, usuario, senha)
         val pagina = abrirFormulario(sessao, portal)
-        val dados = preencher(sessao, pagina, dia, observacao, saida)
+        val dados = preencher(sessao, pagina, dia, observacao, saida) ?: return "$NADA $dia: $MOTIVO_ZERO"
         cadastrar(sessao, dados, cancelamento)
-        return "📋✅ SIGRH: PIT registrado"
+        return REGISTRADO
     }
+
+    const val REGISTRADO = "📋✅ SIGRH: PIT registrado"
+    private const val NADA = "📋✅ SIGRH: nada a registrar para"
+    private const val MOTIVO_ZERO = "o SIGRH calculou 00:00 horas (PIT já registrado, ou o ponto do dia já tem 8 horas ou mais)"
+
+    /**
+     * Depois de um envio incerto: 00:00 horas na nova tentativa quer dizer que o PIT ficou
+     * registrado (ou que nem era preciso), e o resultado diz isso.
+     */
+    fun confirmado(mensagem: String): String =
+        if (mensagem.startsWith(NADA)) "$REGISTRADO (confirmado numa nova tentativa: 00:00 horas a registrar)" else mensagem
 
     /** (AJAXREQUEST, parâmetro) de uma chamada `A4J.AJAX.Submit(...)` do RichFaces. */
     fun a4j(js: String?): Pair<String, String> {
@@ -130,14 +141,17 @@ internal object RegistrarPit {
         return sessao.post(AUSENCIA, formulario(corpo)).conferir().texto
     }
 
-    /** Escolhe o tipo e a data como o navegador faz; devolve os campos finais. */
+    /**
+     * Escolhe o tipo e a data como o navegador faz; devolve os campos finais, ou null se o SIGRH
+     * calcula 00:00 horas (PIT já registrado, ou ponto do dia com 8 horas ou mais): nada a enviar.
+     */
     private suspend fun preencher(
         sessao: Sessao,
         pagina: Pagina,
         dia: String,
         observacao: String,
         saida: (String) -> Unit,
-    ): Map<String, String> {
+    ): Map<String, String>? {
         val form = pagina.form("cadastroAusencia")!!
         val estado = viewstate(pagina)
         val tipo = tipoPit(pagina)
@@ -161,7 +175,7 @@ internal object RegistrarPit {
         if (valores.isEmpty()) throw Exception("O SIGRH não devolveu a Quantidade de Horas")
         val horasAusente = valores.firstOrNull { it !in ZERO } ?: valores[0]
         saida("Quantidade de horas calculada pelo SIGRH: $horasAusente")
-        if (horasAusente in ZERO) throw Recusa("O SIGRH calculou 00:00 horas para $dia: nada a registrar")
+        if (horasAusente in ZERO) return null
 
         val textarea = form.getElementsByAttributeValue("name", "cadastroAusencia:observacao")
             .firstOrNull { it.tagName() == "textarea" }

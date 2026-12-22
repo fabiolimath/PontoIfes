@@ -20,8 +20,8 @@ internal const val AUSENCIA = "/sigrh/dap/ausencia/form.jsf"
 val ESPERAS: List<Long> = listOf(10, 20, 30, 60)
 
 /**
- * O fechamento automático insiste mais: uma tentativa por minuto durante [PRAZO_INSISTENTE], porque
- * no horário da saída a pessoa pode estar andando pelo campus, entre uma rede e outra.
+ * O fechamento e o PIT automáticos insistem mais: uma tentativa por minuto durante [PRAZO_INSISTENTE],
+ * porque no horário da saída a pessoa pode estar andando pelo campus, entre uma rede e outra.
  */
 val ESPERAS_INSISTENTES: List<Long> = List(10) { 60L }
 
@@ -42,7 +42,7 @@ internal const val DICA_INTERNET = "Confira se está conectado à internet."
  *
  * @param cancelamento o botão Cancelar (ver [Cancelamento]).
  * @param timeout por requisição, em segundos ([TIMEOUT_AUTOMATICO] nas ações automáticas).
- * @param esperas entre as tentativas, em segundos ([ESPERAS_INSISTENTES] no fechamento automático).
+ * @param esperas entre as tentativas, em segundos ([ESPERAS_INSISTENTES] no fechamento e no PIT automáticos).
  * @param prazo em segundos desde o início: não espera para tentar de novo se a espera passaria dele.
  * @param repetirForaDaRede no fechamento, "fora da rede do campus" antes do envio também é repetido
  *   (o celular pode ter caído nos dados móveis por um momento).
@@ -66,8 +66,8 @@ class Sigrh(
     /**
      * Registra a entrada. "Já estava aberto" também é sucesso.
      *
-     * Um envio incerto (o SIGRH não respondeu a tempo) é repetido, ao contrário do fechamento e do
-     * PIT: a nova tentativa faz o login de novo, e com a entrada já registrada o SIGRH mostra o
+     * Um envio incerto (o SIGRH não respondeu a tempo) é repetido, como no PIT e ao contrário do
+     * fechamento: a nova tentativa faz o login de novo, e com a entrada já registrada o SIGRH mostra o
      * ponto aberto, sem registrar duas vezes. Aí o resultado diz que a entrada foi registrada.
      */
     suspend fun abrirPonto(): Resultado =
@@ -92,7 +92,11 @@ class Sigrh(
 
     /**
      * Registra o PIT de [dia] (padrão: hoje) com a [observacao] (vazia vira a padrão).
-     * Sábado e domingo: nada é feito, e o resultado é sucesso.
+     * Sábado e domingo: nada é feito, e o resultado é sucesso. 00:00 horas calculadas pelo SIGRH
+     * (PIT já registrado, ou ponto do dia com 8 horas ou mais) também é sucesso, sem enviar.
+     *
+     * Como na abertura, um envio incerto é repetido: a nova tentativa vê 00:00 horas se o PIT
+     * ficou registrado, sem registrar duas vezes.
      */
     suspend fun registrarPit(
         dia: LocalDate = LocalDate.now(relogio),
@@ -111,6 +115,7 @@ class Sigrh(
             falha = { "📋❌ SIGRH: PIT de $data não registrado: $it" },
             conferirCredenciais = false,
             dica = DICA_INTERNET,
+            depoisDeIncerto = RegistrarPit::confirmado,
         ) {
             RegistrarPit.registrar(it, data, obs, usuario, senha, cancelamento, saida)
         }
@@ -122,8 +127,8 @@ class Sigrh(
      * das [esperas], até o [prazo]. Com [repetirForaDaRede], a recusa "fora da rede" também (só o
      * fechamento a usa, e lá ela vem antes do envio final).
      *
-     * Com [depoisDeIncerto], o envio incerto também é repetido (só a abertura, que confere na nova
-     * tentativa se a entrada ficou registrada): um sucesso depois dele tem a mensagem trocada por
+     * Com [depoisDeIncerto], o envio incerto também é repetido (a abertura e o PIT, que conferem na
+     * nova tentativa se ficou registrado): um sucesso depois dele tem a mensagem trocada por
      * [depoisDeIncerto], e uma falha continua sendo envio incerto.
      */
     private suspend fun executar(

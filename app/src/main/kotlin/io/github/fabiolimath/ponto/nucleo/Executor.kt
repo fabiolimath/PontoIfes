@@ -35,7 +35,7 @@ class Executor(
      * [dia] e [observacao] valem só para o PIT (sem [dia], hoje).
      * O "⏹️ Cancelado." já vem na saída do cliente: não é impresso de novo aqui.
      * [automatico]: as ações automáticas (timeout menor, marca "(automático)" no log); no
-     * fechamento, também uma tentativa por minuto por até 10 min ([insistente]).
+     * fechamento e no PIT, também uma tentativa por minuto por até 10 min ([insistente]).
      * [refeicao] e [limiteRefeicao]: a resposta de "Saída Refeição" no fechamento (Configurações).
      */
     suspend fun executar(
@@ -75,10 +75,13 @@ class Executor(
 
     companion object {
         /**
-         * O fechamento automático insiste: no horário da saída a pessoa pode estar andando pelo
-         * campus, com a rede indo e voltando. Os botões e as outras ações automáticas não.
+         * O fechamento e o PIT automáticos insistem: no horário da saída a pessoa pode estar andando
+         * pelo campus, com a rede indo e voltando, e ninguém está olhando para tentar de novo.
+         * Os botões e a abertura pela Wi-Fi não (a abertura volta a tentar a cada conexão).
+         * O "fora da rede" repetido só vale para o fechamento: o PIT não depende da rede do campus.
          */
-        fun insistente(acao: Acao, automatico: Boolean) = automatico && acao == Acao.FECHAR_PONTO
+        fun insistente(acao: Acao, automatico: Boolean) =
+            automatico && (acao == Acao.FECHAR_PONTO || acao == Acao.REGISTRAR_PIT)
 
         /** Última linha não vazia da saída: o resultado que o cliente anuncia. */
         fun mensagemFinal(saida: String): String = saida.lines().lastOrNull { it.isNotBlank() }?.trim() ?: ""
